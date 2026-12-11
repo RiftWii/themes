@@ -75,12 +75,17 @@ class MockRender(unittest.TestCase):
             self.assertEqual(mock.getpixel((2, 2)), (255, 0, 0))   # y 2 and 3 are a stripe
             self.assertEqual(mock.getpixel((2, 4)), (0x10, 0x20, 0x30))
 
-    def test_bumping_bar_renders(self):
+    def test_old_bar_setting_is_ignored(self):
+        # RiftWii dropped the raised bar: Home's bar always dips, and an
+        # older theme that still says "bar = bump" looks as if it said nothing.
         with temp_dir() as tmp:
-            theme = write_theme(Path(tmp) / "themes", "Bump", {})
-            (theme / "theme.ini").write_text("[theme]\nname = B\nauthor = T\n[shape]\nbar = bump\ncorners = 0\n",
+            old = write_theme(Path(tmp) / "themes", "Bump", {})
+            (old / "theme.ini").write_text("[theme]\nname = B\nauthor = T\n[shape]\nbar = bump\ncorners = 0\n",
+                                           encoding="utf-8")
+            plain = write_theme(Path(tmp) / "themes", "Plain", {})
+            (plain / "theme.ini").write_text("[theme]\nname = B\nauthor = T\n[shape]\ncorners = 0\n",
                                              encoding="utf-8")
-            self.assertEqual(render(theme, tmp).size, (640, 480))
+            self.assertEqual(render(old, tmp).tobytes(), render(plain, tmp).tobytes())
 
     def test_pictures_of_the_wrong_size_or_a_huge_header_are_ignored(self):
         with temp_dir() as tmp:
