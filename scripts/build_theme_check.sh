@@ -6,8 +6,8 @@
 #
 #   scripts/build_theme_check.sh <riftwii checkout> <output binary>
 #
-# Only two RiftWii files are needed: src/art/theme.cpp depends on nothing
-# but its header and the C++ standard library, so the Actions can use a
+# Only two of RiftWii's sources and their headers are needed: the theme
+# parser and the line and word readers it uses. So the Actions can use a
 # sparse checkout and build in a second instead of the whole host library.
 set -eu
 
@@ -22,5 +22,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 ${CXX:-c++} -std=c++17 -O1 -Wall -Wextra \
     -I "$riftwii/include" \
-    "$here/theme_check.cpp" "$riftwii/src/art/theme.cpp" \
+    "$here/theme_check.cpp" "$riftwii/src/art/theme.cpp" "$riftwii/src/data/textlines.cpp" \
     -o "$output"
