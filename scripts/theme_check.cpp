@@ -12,8 +12,8 @@
 //                              "note\t<text>" per line RiftWii would skip,
 //                              then the settings RiftWii ended up with, for
 //                              scripts/mock_preview.py: "corners\t<number>",
-//                              "stripes\t0|1", "gloss\t0|1", "bar\tdip|bump"
-//                              and one "color\t<key>\t#RRGGBBAA" per colour
+//                              "stripes\t0|1", "gloss\t0|1" and one
+//                              "color\t<key>\t#RRGGBBAA" per colour
 //
 // It always exits 0 after a successful read: RiftWii never refuses a
 // theme.ini, it only skips lines, so deciding that a note is a failure is
@@ -79,7 +79,6 @@ int print_ini(const char* path) {
     std::cout << "corners\t" << theme.corners << '\n';
     std::cout << "stripes\t" << (theme.stripes ? 1 : 0) << '\n';
     std::cout << "gloss\t" << (theme.gloss ? 1 : 0) << '\n';
-    std::cout << "bar\t" << (theme.bar_bump ? "bump" : "dip") << '\n';
     // The looping backdrop ([backdrop] frames, fps): 0 frames for none.
     // Needs a RiftWii with looping backdrops (KakarottoCake/Riftwii#436).
     std::cout << "loop\t" << theme.loop_frames << '\t' << theme.loop_fps << '\n';
