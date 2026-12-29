@@ -27,7 +27,6 @@ started is theme_check, with fixed arguments.
 
 import argparse
 import io
-import math
 import subprocess
 import sys
 import warnings
@@ -84,34 +83,24 @@ TILES_WITH_GAMES = 9
 # wii/menu/rift_menu.cpp, class HomeBar: bar.png (640x124) is drawn with its
 # top at 356 - kLift (18) = 338; below it the screen is filled with the
 # picture's last row. Its shape when it is not a picture: src/art/
-# skinpaint.cpp, Painter::Bar() (dip) and BumpBar() (bump).
+# skinpaint.cpp, Painter::Bar().
 BAR_TOP = 356 - 18
 BAR_SIZE = (640, 124)
 # Painter::Bar(): the line sits at y 11 at the sides and 62 in the dip,
 # which is 58% of the width, sloping in over 30% of it each side.
 BAR_DIP_WIDTH = 0.58
 BAR_SIDE_Y, BAR_DIP_DEPTH, BAR_SLOPE = 11, 51, 0.3
-# Painter::BumpBar(): the line at y 46 at the sides, 14 at the top of a bump
-# 288 wide, in the middle.
-BUMP_SIDE_Y, BUMP_RISE, BUMP_WIDTH = 46, 32, 288
 
-# wii/menu/rift_menu.cpp, MenuHome (Home's widgets). With a bar that dips:
+# wii/menu/rift_menu.cpp, MenuHome (Home's widgets); the bar always dips:
 #   the clock: seven-segment figures, 40 high, centered on x 320, top y 351
 #   (class LcdClock; skinpaint.cpp ClockDigits has 28x44 cells);
 #   the date: 22 px, centered, y 407, in ink_soft;
 #   the view's name: 14 px, left at x 36, y 354, in accent;
 #   the page: 14 px, right edge at x 604, y 354, in ink_dim.
-# With a bar that bumps: the clock above the bump (34 px text, centered,
-# y 296), the date in it (18 px, y 359), the page at (40, 300) 15 px and the
-# view at (40, 324) 16 px.
 CLOCK_TOP, CLOCK_H = 351, 40
 LCD_CELL = (28, 44)
 DATE_Y_DIP, DATE_SIZE_DIP = 407, 22
 VIEW_POS_DIP, PAGE_RIGHT_DIP, LABEL_Y_DIP, LABEL_SIZE_DIP = 36, 604, 354, 14
-BUMP_CLOCK_Y, BUMP_CLOCK_SIZE = 296, 34
-BUMP_DATE_Y, BUMP_DATE_SIZE = 359, 18
-BUMP_PAGE_POS, BUMP_PAGE_SIZE = (40, 300), 15
-BUMP_VIEW_POS, BUMP_VIEW_SIZE = (40, 324), 16
 # The round buttons (round_button.png, 80x80): filter at (34, 376), settings
 # at (530, 376); the search button is half size at (568, 24). Their icons
 # (icon_drives, icon_gear, icon_search, 28x28) are centered on them.
@@ -154,11 +143,10 @@ def parse_color(text):
 class ThemeLook:
     """What RiftWii's parse_theme() made of a theme.ini."""
 
-    def __init__(self, corners, stripes, gloss, bump, colors):
+    def __init__(self, corners, stripes, gloss, colors):
         self.corners = corners
         self.stripes = stripes
         self.gloss = gloss
-        self.bump = bump
         self.colors = colors
 
 
@@ -170,7 +158,7 @@ def read_theme_look(theme_check, ini_path):
                             encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
         raise RuntimeError(f"theme_check failed: {result.stderr.strip()}")
-    corners, stripes, gloss, bump, colors = 1.0, True, False, False, {}
+    corners, stripes, gloss, colors = 1.0, True, False, {}
     for line in result.stdout.splitlines():
         fields = line.split("\t")
         if fields[0] == "corners" and len(fields) == 2:
@@ -179,13 +167,11 @@ def read_theme_look(theme_check, ini_path):
             stripes = fields[1] == "1"
         elif fields[0] == "gloss" and len(fields) == 2:
             gloss = fields[1] == "1"
-        elif fields[0] == "bar" and len(fields) == 2:
-            bump = fields[1] == "bump"
         elif fields[0] == "color" and len(fields) == 3:
             colors[fields[1]] = parse_color(fields[2])
     if "backdrop" not in colors:
         raise RuntimeError("theme_check printed no colors; rebuild it from scripts/theme_check.cpp")
-    return ThemeLook(corners, stripes, gloss, bump, colors)
+    return ThemeLook(corners, stripes, gloss, colors)
 
 
 def load_picture(theme_dir, name, size):
@@ -359,22 +345,17 @@ def text_at(canvas, position, text, size, color, anchor="la"):
 
 
 def bar_profile(look, width):
-    """The bar's top edge, y for each x, as Painter::Bar()/BumpBar()."""
-    top = []
-    for x in range(width):
-        if look.bump:
-            t = (x + 0.5 - (width / 2.0 - BUMP_WIDTH / 2.0)) / BUMP_WIDTH
-            rise = (1.0 - math.cos(t * 2.0 * math.pi)) * 0.5 if 0.0 < t < 1.0 else 0.0
-            top.append(BUMP_SIDE_Y - BUMP_RISE * rise)
-        else:
-            dip = width * BAR_DIP_WIDTH
-            t = (x + 0.5 - (width / 2.0 - dip / 2.0)) / dip
+    """The bar's top edge, y for each x, as Painter::Bar()."""
+    def ease(v):
+        v = min(1.0, max(0.0, v))
+        return v * v * (3 - 2 * v)
 
-            def ease(v):
-                v = min(1.0, max(0.0, v))
-                return v * v * (3 - 2 * v)
-            depth = min(ease(t / BAR_SLOPE), ease((1.0 - t) / BAR_SLOPE)) if 0.0 < t < 1.0 else 0.0
-            top.append(BAR_SIDE_Y + BAR_DIP_DEPTH * depth)
+    top = []
+    dip = width * BAR_DIP_WIDTH
+    for x in range(width):
+        t = (x + 0.5 - (width / 2.0 - dip / 2.0)) / dip
+        depth = min(ease(t / BAR_SLOPE), ease((1.0 - t) / BAR_SLOPE)) if 0.0 < t < 1.0 else 0.0
+        top.append(BAR_SIDE_Y + BAR_DIP_DEPTH * depth)
     return top
 
 
@@ -396,7 +377,7 @@ def painted_bar(colors, look):
             elif y >= top[x]:
                 shade = 1.0 - 0.10 * (y / (height - 1.0))
                 row = [int(bar[0] * shade), int(bar[1] * shade), int(bar[2] * shade), 255]
-                if look.stripes and not look.bump and (y & 3) >= 2:
+                if look.stripes and (y & 3) >= 2:
                     row = [int(channel * 0.97) for channel in row[:3]] + [255]
                 pixels[x, y] = tuple(row)
     big, draw = supersampled(width, height)
@@ -539,12 +520,6 @@ def draw_bar_texts(canvas, colors, look):
     ink colors. The strings are fixed, so a theme's preview doesn't change
     from one publish to the next."""
     page, view, date = "Page 1 of 3", "All games", "Mon 1/5"
-    if look.bump:
-        text_at(canvas, (320, BUMP_CLOCK_Y), "12:34", BUMP_CLOCK_SIZE, colors["clock"], "ma")
-        text_at(canvas, (320, BUMP_DATE_Y), date, BUMP_DATE_SIZE, colors["ink_soft"], "ma")
-        text_at(canvas, BUMP_PAGE_POS, page, BUMP_PAGE_SIZE, colors["ink_dim"], "la")
-        text_at(canvas, BUMP_VIEW_POS, view, BUMP_VIEW_SIZE, colors["accent"], "la")
-        return
     seven_segment_clock(canvas, "12:34", 320, CLOCK_TOP, CLOCK_H, colors["clock"])
     text_at(canvas, (320, DATE_Y_DIP), date, DATE_SIZE_DIP, colors["ink_soft"], "ma")
     text_at(canvas, (VIEW_POS_DIP, LABEL_Y_DIP), view, LABEL_SIZE_DIP, colors["accent"], "la")

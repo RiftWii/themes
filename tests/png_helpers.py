@@ -64,7 +64,7 @@ if sys.argv[1] == "images":
     print("background 640 480\ntile 140 100\ntile_empty 140 100\nbar 640 124")
     raise SystemExit
 colors = dict(DEFAULTS)
-shape = {"corners": "1", "stripes": "yes", "gloss": "no", "bar": "dip"}
+shape = {"corners": "1", "stripes": "yes", "gloss": "no"}
 section = ""
 for line in open(sys.argv[2], encoding="utf-8"):
     line = line.strip()
@@ -80,7 +80,6 @@ print("name\tTest theme\nauthor\tTester")
 print("corners\t" + shape["corners"])
 print("stripes\t" + ("1" if shape["stripes"] == "yes" else "0"))
 print("gloss\t" + ("1" if shape["gloss"] == "yes" else "0"))
-print("bar\t" + shape["bar"])
 for key, value in colors.items():
     print("color\t" + key + "\t" + value)
 """
